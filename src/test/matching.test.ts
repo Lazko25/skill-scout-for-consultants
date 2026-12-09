@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { consultants } from "../lib/consultants";
-import { findMatchedSkills, rankConsultants } from "../lib/matching";
+import {
+  filterBySkills,
+  findMatchedSkills,
+  rankConsultants,
+  sortByDailyRate,
+} from "../lib/matching";
 
 describe("rankConsultants", () => {
   it("puts the consultant with the most skills found in the job description first", () => {
@@ -28,10 +33,45 @@ describe("findMatchedSkills", () => {
   });
 
   it("recognises common alternative spellings", () => {
-    expect(findMatchedSkills("NodeJS, Postgres et k8s", ["Node.js", "PostgreSQL", "Kubernetes"])).toEqual([
-      "Node.js",
-      "PostgreSQL",
-      "Kubernetes",
+    expect(
+      findMatchedSkills("NodeJS, Postgres et k8s", ["Node.js", "PostgreSQL", "Kubernetes"]),
+    ).toEqual(["Node.js", "PostgreSQL", "Kubernetes"]);
+  });
+});
+
+describe("sortByDailyRate", () => {
+  const all = consultants.map((consultant) => ({ consultant, matchedSkills: [] }));
+
+  it("orders from the lowest to the highest daily rate", () => {
+    expect(sortByDailyRate(all, "asc").map((m) => m.consultant.dailyRate)).toEqual([
+      550, 580, 620, 650, 700,
     ]);
+  });
+
+  it("orders from the highest to the lowest daily rate", () => {
+    expect(sortByDailyRate(all, "desc").map((m) => m.consultant.dailyRate)).toEqual([
+      700, 650, 620, 580, 550,
+    ]);
+  });
+});
+
+describe("filterBySkills", () => {
+  const all = consultants.map((consultant) => ({ consultant, matchedSkills: [] }));
+  const names = (skills: string[]) => filterBySkills(all, skills).map((m) => m.consultant.name);
+
+  it("keeps everyone when no skill is selected", () => {
+    expect(names([])).toHaveLength(5);
+  });
+
+  it("keeps only consultants who have every selected skill", () => {
+    expect(names(["Python"])).toEqual(["Mehdi Benali", "Sophie Lefèvre"]);
+    expect(names(["Python", "AWS"])).toEqual(["Mehdi Benali"]);
+    expect(names(["React", "Java"])).toEqual([]);
+  });
+});
+
+describe("consultant missions", () => {
+  it("gives each consultant exactly 3 missions", () => {
+    expect(consultants.every((c) => c.missions.length === 3)).toBe(true);
   });
 });

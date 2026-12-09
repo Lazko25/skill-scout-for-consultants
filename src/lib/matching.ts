@@ -52,3 +52,35 @@ export function rankConsultants(jobDescription: string, list: Consultant[]): Con
     .sort((a, b) => b.matchedSkills.length - a.matchedSkills.length || a.index - b.index)
     .map(({ consultant, matchedSkills }) => ({ consultant, matchedSkills }));
 }
+
+export type RateSort = "asc" | "desc";
+
+/** Orders by daily rate; equal rates keep their current order. */
+export function sortByDailyRate(
+  matches: ConsultantMatch[],
+  direction: RateSort,
+): ConsultantMatch[] {
+  const sign = direction === "asc" ? 1 : -1;
+  return matches
+    .map((match, index) => ({ match, index }))
+    .sort(
+      (a, b) =>
+        sign * (a.match.consultant.dailyRate - b.match.consultant.dailyRate) || a.index - b.index,
+    )
+    .map(({ match }) => match);
+}
+
+/** Keeps consultants who have every selected skill; no selection keeps everyone. */
+export function filterBySkills(matches: ConsultantMatch[], selected: string[]): ConsultantMatch[] {
+  if (selected.length === 0) return matches;
+  return matches.filter(({ consultant }) =>
+    selected.every((skill) => consultant.skills.includes(skill)),
+  );
+}
+
+/** Every distinct skill across the list, in alphabetical order. */
+export function listSkills(list: Consultant[]): string[] {
+  return [...new Set(list.flatMap((consultant) => consultant.skills))].sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
+}

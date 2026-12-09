@@ -33,3 +33,4 @@ use the editor.
 
 - Consultant data lives in `src/lib/consultants.ts` and the ranking logic in `src/lib/matching.ts` (pure functions, tested in `src/test/matching.test.ts`). Why: the page only renders; matching stays testable and swappable (e.g. for an AI analysis).
 - All user-facing copy is in French (`<html lang="fr">`). Why: the app targets French ESN sales staff.
+- Sort and skill filter live in the URL search params of `/` (`tri`, `competences`), validated with zod and clamped in the component; their logic is in `src/lib/matching.ts`. Why: a filtered view can be shared or reloaded.
