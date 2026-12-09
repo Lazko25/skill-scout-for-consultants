@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Consultant data lives in `src/lib/consultants.ts` and the ranking logic in `src/lib/matching.ts` (pure functions, tested in `src/test/matching.test.ts`). Why: the page only renders; matching stays testable and swappable (e.g. for an AI analysis).
+- All user-facing copy is in French (`<html lang="fr">`). Why: the app targets French ESN sales staff.
