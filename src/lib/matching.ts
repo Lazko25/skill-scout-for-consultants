@@ -14,6 +14,7 @@ const ALIASES: Record<string, string[]> = {
   "spring boot": ["springboot", "spring"],
   "product owner": ["po"],
   typescript: ["ts"],
+  javascript: ["js"],
 };
 
 function normalize(text: string): string {

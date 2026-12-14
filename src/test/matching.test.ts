@@ -37,6 +37,11 @@ describe("findMatchedSkills", () => {
       findMatchedSkills("NodeJS, Postgres et k8s", ["Node.js", "PostgreSQL", "Kubernetes"]),
     ).toEqual(["Node.js", "PostgreSQL", "Kubernetes"]);
   });
+
+  it("recognises « js » as JavaScript without matching it inside other words", () => {
+    expect(findMatchedSkills("Développeur JS confirmé", ["JavaScript"])).toEqual(["JavaScript"]);
+    expect(findMatchedSkills("Expert NodeJS et json", ["JavaScript"])).toEqual([]);
+  });
 });
 
 describe("sortByDailyRate", () => {
