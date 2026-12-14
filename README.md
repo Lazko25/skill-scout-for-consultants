@@ -1,14 +1,16 @@
-# Welcome to your Lovable project
+# Skill Scout For Consultants
+
+Crée une application web « ESN Matcher » pour un commercial d'ESN. Une page avec une zone où coller une fiche de poste et un bouton « Analyser ». En dessous, une liste de 5 consultants fictifs avec nom, compétences, TJM et disponibilité. Design sobre et professionnel.
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b561901a-0b6a-4083-b8cd-3ae37c55c63d).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +22,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
