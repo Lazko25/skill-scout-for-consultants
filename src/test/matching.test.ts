@@ -26,6 +26,47 @@ describe("rankConsultants", () => {
   });
 });
 
+describe("rankConsultants with client budget and start date", () => {
+  const names = (text: string, maxDailyRate: number | null, startDate: string | null) =>
+    rankConsultants(text, consultants, { maxDailyRate, startDate }).map((m) => m.consultant.name);
+
+  it("puts consultants above the client budget after those within it, whatever their skills", () => {
+    expect(names("Python, Spark et Airflow sur Azure", 600, null)).toEqual([
+      "Camille Durand",
+      "Julien Moreau",
+      "Sophie Lefèvre",
+      "Mehdi Benali",
+      "Inès Garnier",
+    ]);
+  });
+
+  it("puts consultants not available on the start date after those who are", () => {
+    expect(names("Python, Spark et Airflow sur Azure et AWS", null, "2027-01-10")).toEqual([
+      "Sophie Lefèvre",
+      "Mehdi Benali",
+      "Camille Durand",
+      "Julien Moreau",
+      "Inès Garnier",
+    ]);
+  });
+
+  it("counts a consultant free on the start date itself as staffable", () => {
+    const mehdi = rankConsultants("", consultants, {
+      maxDailyRate: 650,
+      startDate: "2027-01-05",
+    }).find((m) => m.consultant.name === "Mehdi Benali");
+    expect(mehdi?.staffing).toEqual({ overBudgetBy: 0, lateForStart: false, staffable: true });
+  });
+
+  it("reports by how much the budget is exceeded and the late availability", () => {
+    const julien = rankConsultants("", consultants, {
+      maxDailyRate: 500,
+      startDate: "2027-01-10",
+    }).find((m) => m.consultant.name === "Julien Moreau");
+    expect(julien?.staffing).toEqual({ overBudgetBy: 80, lateForStart: true, staffable: false });
+  });
+});
+
 describe("findMatchedSkills", () => {
   it("matches whole words only, ignoring case and accents", () => {
     expect(findMatchedSkills("Développeur JAVASCRIPT confirmé", ["Java"])).toEqual([]);
@@ -45,7 +86,7 @@ describe("findMatchedSkills", () => {
 });
 
 describe("sortByDailyRate", () => {
-  const all = consultants.map((consultant) => ({ consultant, matchedSkills: [] }));
+  const all = rankConsultants("", consultants);
 
   it("orders from the lowest to the highest daily rate", () => {
     expect(sortByDailyRate(all, "asc").map((m) => m.consultant.dailyRate)).toEqual([
@@ -61,7 +102,7 @@ describe("sortByDailyRate", () => {
 });
 
 describe("filterBySkills", () => {
-  const all = consultants.map((consultant) => ({ consultant, matchedSkills: [] }));
+  const all = rankConsultants("", consultants);
   const names = (skills: string[]) => filterBySkills(all, skills).map((m) => m.consultant.name);
 
   it("keeps everyone when no skill is selected", () => {

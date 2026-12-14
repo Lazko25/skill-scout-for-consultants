@@ -14,6 +14,8 @@ export type Consultant = {
   dailyRate: number;
   availability: string;
   availableNow: boolean;
+  /** First day the consultant can start, as YYYY-MM-DD; null when free right away. */
+  availableFrom: string | null;
   /** Most recent first. */
   missions: Mission[];
 };
@@ -27,6 +29,7 @@ export const consultants: Consultant[] = [
     dailyRate: 600,
     availability: "Disponible immédiatement",
     availableNow: true,
+    availableFrom: null,
     missions: [
       {
         client: "Enseigne de grande distribution",
@@ -56,6 +59,7 @@ export const consultants: Consultant[] = [
     dailyRate: 650,
     availability: "Disponible le 5 janvier 2027",
     availableNow: false,
+    availableFrom: "2027-01-05",
     missions: [
       {
         client: "Banque de détail",
@@ -85,6 +89,7 @@ export const consultants: Consultant[] = [
     dailyRate: 620,
     availability: "Disponible immédiatement",
     availableNow: true,
+    availableFrom: null,
     missions: [
       {
         client: "Groupe d'assurance",
@@ -114,6 +119,7 @@ export const consultants: Consultant[] = [
     dailyRate: 580,
     availability: "Disponible le 1er février 2027",
     availableNow: false,
+    availableFrom: "2027-02-01",
     missions: [
       {
         client: "Banque d'investissement",
@@ -144,6 +150,7 @@ export const consultants: Consultant[] = [
     dailyRate: 700,
     availability: "En mission jusqu'au 31 mars 2027",
     availableNow: false,
+    availableFrom: "2027-04-01",
     missions: [
       {
         client: "Compagnie ferroviaire",

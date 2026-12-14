@@ -1,9 +1,39 @@
 import type { Consultant } from "./consultants";
 
+/** What the client imposes; a null criterion is not applied. */
+export type StaffingCriteria = {
+  /** Highest daily rate the client accepts, in euros. */
+  maxDailyRate: number | null;
+  /** Mission start date, as YYYY-MM-DD. */
+  startDate: string | null;
+};
+
+export type Staffing = {
+  /** Euros above the client's budget; 0 when within budget. */
+  overBudgetBy: number;
+  /** True when the consultant is still unavailable on the start date. */
+  lateForStart: boolean;
+  staffable: boolean;
+};
+
 export type ConsultantMatch = {
   consultant: Consultant;
   matchedSkills: string[];
+  staffing: Staffing;
 };
+
+export const NO_CRITERIA: StaffingCriteria = { maxDailyRate: null, startDate: null };
+
+/** A consultant is staffable when within budget and available on the start date at the latest. */
+export function assessStaffing(consultant: Consultant, criteria: StaffingCriteria): Staffing {
+  const overBudgetBy =
+    criteria.maxDailyRate === null ? 0 : Math.max(0, consultant.dailyRate - criteria.maxDailyRate);
+  const lateForStart =
+    criteria.startDate !== null &&
+    consultant.availableFrom !== null &&
+    consultant.availableFrom > criteria.startDate;
+  return { overBudgetBy, lateForStart, staffable: overBudgetBy === 0 && !lateForStart };
+}
 
 /** Other spellings a job description may use for a skill. */
 const ALIASES: Record<string, string[]> = {
@@ -42,16 +72,29 @@ export function findMatchedSkills(jobDescription: string, skills: string[]): str
   });
 }
 
-/** Ranks consultants by number of skills found in the job description, most first. */
-export function rankConsultants(jobDescription: string, list: Consultant[]): ConsultantMatch[] {
+/**
+ * Ranks staffable consultants first, then by number of skills found in the job
+ * description, most first. Consultants over budget or late stay in the list, last.
+ */
+export function rankConsultants(
+  jobDescription: string,
+  list: Consultant[],
+  criteria: StaffingCriteria = NO_CRITERIA,
+): ConsultantMatch[] {
   return list
     .map((consultant, index) => ({
       index,
       consultant,
       matchedSkills: findMatchedSkills(jobDescription, consultant.skills),
+      staffing: assessStaffing(consultant, criteria),
     }))
-    .sort((a, b) => b.matchedSkills.length - a.matchedSkills.length || a.index - b.index)
-    .map(({ consultant, matchedSkills }) => ({ consultant, matchedSkills }));
+    .sort(
+      (a, b) =>
+        Number(b.staffing.staffable) - Number(a.staffing.staffable) ||
+        b.matchedSkills.length - a.matchedSkills.length ||
+        a.index - b.index,
+    )
+    .map(({ consultant, matchedSkills, staffing }) => ({ consultant, matchedSkills, staffing }));
 }
 
 export type RateSort = "asc" | "desc";

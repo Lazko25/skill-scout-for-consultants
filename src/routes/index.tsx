@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { consultants } from "@/lib/consultants";
 import {
@@ -33,6 +34,8 @@ const SORT_DESC = "tjm-desc";
 const searchSchema = z.object({
   tri: z.string().optional(),
   competences: z.string().array().optional(),
+  budget: z.union([z.number(), z.string()]).optional(),
+  demarrage: z.string().optional(),
 });
 
 export const Route = createFileRoute("/")({
@@ -53,6 +56,13 @@ export const Route = createFileRoute("/")({
 const rateFormatter = new Intl.NumberFormat("fr-FR");
 const allSkills = listSkills(consultants);
 
+type View = {
+  tri: string;
+  competences: string[];
+  budget: number | null;
+  demarrage: string | null;
+};
+
 function Index() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -65,7 +75,24 @@ function Index() {
     [search.competences],
   );
 
-  const updateSearch = (next: { tri: string; competences: string[] }) => {
+  const rawBudget = Number(search.budget);
+  const budget = Number.isFinite(rawBudget) && rawBudget > 0 ? Math.round(rawBudget) : null;
+  const startDate =
+    search.demarrage !== undefined &&
+    /^\d{4}-\d{2}-\d{2}$/.test(search.demarrage) &&
+    !Number.isNaN(Date.parse(search.demarrage))
+      ? search.demarrage
+      : null;
+  const hasCriteria = budget !== null || startDate !== null;
+
+  const updateSearch = (patch: Partial<View>) => {
+    const next: View = {
+      tri: sort,
+      competences: selectedSkills,
+      budget,
+      demarrage: startDate,
+      ...patch,
+    };
     void navigate({
       to: ".",
       replace: true,
@@ -73,13 +100,14 @@ function Index() {
       search: {
         ...(next.tri !== SORT_DEFAULT ? { tri: next.tri } : {}),
         ...(next.competences.length > 0 ? { competences: next.competences } : {}),
+        ...(next.budget !== null ? { budget: next.budget } : {}),
+        ...(next.demarrage !== null ? { demarrage: next.demarrage } : {}),
       },
     });
   };
 
   const toggleSkill = (skill: string) => {
     updateSearch({
-      tri: sort,
       competences: selectedSkills.includes(skill)
         ? selectedSkills.filter((s) => s !== skill)
         : [...selectedSkills, skill],
@@ -88,10 +116,8 @@ function Index() {
 
   const ranked = useMemo<ConsultantMatch[]>(
     () =>
-      analyzedText === null
-        ? consultants.map((consultant) => ({ consultant, matchedSkills: [] }))
-        : rankConsultants(analyzedText, consultants),
-    [analyzedText],
+      rankConsultants(analyzedText ?? "", consultants, { maxDailyRate: budget, startDate }),
+    [analyzedText, budget, startDate],
   );
 
   const analyzed = analyzedText !== null;
@@ -105,7 +131,8 @@ function Index() {
     return filtered;
   }, [ranked, selectedSkills, sort]);
 
-  const showRank = analyzed && hasAnyMatch && sort === SORT_DEFAULT;
+  const showRank = ((analyzed && hasAnyMatch) || hasCriteria) && sort === SORT_DEFAULT;
+  const staffableCount = visible.filter((match) => match.staffing.staffable).length;
   const countLabel =
     visible.length === consultants.length
       ? `${consultants.length} profils`
@@ -131,8 +158,9 @@ function Index() {
             Quel consultant pour ce poste ?
           </h1>
           <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-            Collez la fiche de poste de votre client. Les consultants sont classés selon les
-            compétences retrouvées dans le texte.
+            Collez la fiche de poste de votre client et indiquez son budget et sa date de démarrage.
+            Les consultants staffables passent en premier, classés selon les compétences retrouvées
+            dans le texte.
           </p>
 
           <form
@@ -152,11 +180,49 @@ function Index() {
               placeholder="Ex. : Nous recherchons un développeur full-stack React / Node.js pour une mission de 6 mois…"
               className="mt-2 min-h-48 resize-y bg-background text-base leading-relaxed"
             />
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="budget" className="text-sm font-medium text-foreground">
+                  Budget du client
+                  <span className="font-normal text-muted-foreground"> — TJM maximum, en € HT</span>
+                </label>
+                <Input
+                  id="budget"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={10}
+                  value={budget ?? ""}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    updateSearch({ budget: value > 0 ? Math.round(value) : null });
+                  }}
+                  placeholder="Ex. : 600"
+                  className="mt-2 bg-background text-base tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="demarrage" className="text-sm font-medium text-foreground">
+                  Date de démarrage
+                </label>
+                <Input
+                  id="demarrage"
+                  type="date"
+                  value={startDate ?? ""}
+                  onChange={(event) => updateSearch({ demarrage: event.target.value || null })}
+                  className="mt-2 bg-background text-base"
+                />
+              </div>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Facultatifs. Les profils trop chers ou indisponibles au démarrage restent visibles, en
+              bas de liste.
+            </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button type="submit" size="lg" disabled={!canAnalyze}>
                 Analyser
               </Button>
-              {(analyzed || jobDescription.length > 0) && (
+              {(analyzed || jobDescription.length > 0 || hasCriteria) && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -164,6 +230,7 @@ function Index() {
                   onClick={() => {
                     setJobDescription("");
                     setAnalyzedText(null);
+                    updateSearch({ budget: null, demarrage: null });
                   }}
                 >
                   Effacer
@@ -183,7 +250,12 @@ function Index() {
             </h2>
             <p className="text-sm text-muted-foreground" role="status">
               {countLabel}
-              {showRank && " · classés par correspondance avec la fiche"}
+              {hasCriteria &&
+                ` · ${staffableCount} staffable${staffableCount > 1 ? "s" : ""}${sort === SORT_DEFAULT ? ", en premier" : ""}`}
+              {analyzed &&
+                hasAnyMatch &&
+                sort === SORT_DEFAULT &&
+                " · classés par correspondance avec la fiche"}
               {analyzed &&
                 !hasAnyMatch &&
                 " · aucune de leurs compétences n'apparaît dans cette fiche"}
@@ -199,7 +271,7 @@ function Index() {
                 <Select
                   value={sort}
                   onValueChange={(value) =>
-                    updateSearch({ tri: value, competences: selectedSkills })
+                    updateSearch({ tri: value })
                   }
                 >
                   <SelectTrigger aria-labelledby="tri-label" className="w-48 bg-background">
@@ -217,7 +289,7 @@ function Index() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => updateSearch({ tri: sort, competences: [] })}
+                  onClick={() => updateSearch({ competences: [] })}
                 >
                   Réinitialiser le filtre
                 </Button>
@@ -267,7 +339,7 @@ function Index() {
                 type="button"
                 variant="outline"
                 className="mt-4"
-                onClick={() => updateSearch({ tri: sort, competences: [] })}
+                onClick={() => updateSearch({ competences: [] })}
               >
                 Voir tous les consultants
               </Button>
@@ -280,6 +352,7 @@ function Index() {
                   match={match}
                   rank={showRank ? index + 1 : null}
                   showMatchCount={analyzed && hasAnyMatch}
+                  showStaffing={hasCriteria}
                 />
               ))}
             </ol>
@@ -291,25 +364,49 @@ function Index() {
 }
 
 function ConsultantRow({
-  match: { consultant, matchedSkills },
+  match: { consultant, matchedSkills, staffing },
   rank,
   showMatchCount,
+  showStaffing,
 }: {
   match: ConsultantMatch;
   rank: number | null;
   showMatchCount: boolean;
+  showStaffing: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const blockers = [
+    ...(staffing.overBudgetBy > 0
+      ? [`Dépasse le budget de ${rateFormatter.format(staffing.overBudgetBy)} €`]
+      : []),
+    ...(staffing.lateForStart ? ["Pas disponible à la date de démarrage"] : []),
+  ];
+  const sidelined = showStaffing && !staffing.staffable;
 
   return (
-    <li data-testid="consultant" className="border-b p-5 last:border-b-0 sm:p-6">
+    <li
+      data-testid="consultant"
+      className={
+        sidelined
+          ? "border-b bg-secondary/50 p-5 last:border-b-0 sm:p-6"
+          : "border-b p-5 last:border-b-0 sm:p-6"
+      }
+    >
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-8">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {rank !== null && (
               <span className="text-sm tabular-nums text-muted-foreground">{rank}.</span>
             )}
-            <h3 className="text-lg font-semibold text-foreground">{consultant.name}</h3>
+            <h3
+              className={
+                sidelined
+                  ? "text-lg font-semibold text-muted-foreground"
+                  : "text-lg font-semibold text-foreground"
+              }
+            >
+              {consultant.name}
+            </h3>
             <span className="text-sm text-muted-foreground">{consultant.role}</span>
           </div>
 
@@ -331,6 +428,19 @@ function ConsultantRow({
               );
             })}
           </ul>
+
+          {showStaffing && (
+            <p
+              data-testid="staffing"
+              className={
+                staffing.staffable
+                  ? "mt-3 text-sm font-medium text-success"
+                  : "mt-3 text-sm font-medium text-destructive"
+              }
+            >
+              {staffing.staffable ? "Staffable pour cette mission" : blockers.join(" · ")}
+            </p>
+          )}
 
           {showMatchCount && (
             <p className="mt-3 text-sm text-muted-foreground">
