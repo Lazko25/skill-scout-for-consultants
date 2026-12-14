@@ -44,13 +44,13 @@ describe("sortByDailyRate", () => {
 
   it("orders from the lowest to the highest daily rate", () => {
     expect(sortByDailyRate(all, "asc").map((m) => m.consultant.dailyRate)).toEqual([
-      550, 580, 620, 650, 700,
+      580, 600, 620, 650, 700,
     ]);
   });
 
   it("orders from the highest to the lowest daily rate", () => {
     expect(sortByDailyRate(all, "desc").map((m) => m.consultant.dailyRate)).toEqual([
-      700, 650, 620, 580, 550,
+      700, 650, 620, 600, 580,
     ]);
   });
 });

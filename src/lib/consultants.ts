@@ -24,7 +24,7 @@ export const consultants: Consultant[] = [
     name: "Camille Durand",
     role: "Développeuse full-stack",
     skills: ["React", "TypeScript", "Node.js", "PostgreSQL", "AWS"],
-    dailyRate: 550,
+    dailyRate: 600,
     availability: "Disponible immédiatement",
     availableNow: true,
     missions: [
